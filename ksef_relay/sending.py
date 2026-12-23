@@ -7,10 +7,12 @@ names the first one, and its content is compared with ours."""
 import base64
 import contextlib
 import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, add_to_date, get_datetime, getdate, now_datetime, today
+from frappe.utils import add_days, add_to_date, get_datetime, getdate, now_datetime
 
 from ksef_relay.client import Client, KsefError, KsefUnavailable, describe, sha256
 from ksef_relay.invoice import CannotBuild, WaitForOriginal, build
@@ -22,6 +24,11 @@ MAX_TRIES = 5
 BUSY = (100, 150)
 TRY_AGAIN = (500, 550)
 DUPLICATE = 440
+
+
+def date_in_poland():
+	"""KSeF refuses invoices from tomorrow, and the site may be ahead of Poland."""
+	return datetime.now(ZoneInfo("Europe/Warsaw")).date()
 
 
 # ---------------------------------------------------------------- the record of an invoice
@@ -84,7 +91,7 @@ def prepare(record, doc, connection) -> None:
 	else:
 		record.xml, record.message = xml.decode(), None
 		record.digest = base64.b64encode(sha256(xml)).decode()
-		if getdate(doc.posting_date) > getdate(today()):
+		if getdate(doc.posting_date) > date_in_poland():
 			record.message = _("Goes out on the day of the invoice.")
 
 
@@ -140,7 +147,7 @@ def get_work(connection: str) -> dict:
 		"connection": connection,
 		"environment": frappe.db.get_value("KSeF Connection", connection, "environment"),
 		"status": ("in", ["Waiting", "Sending"]),
-		"posting_date": ("<=", today()),
+		"posting_date": ("<=", date_in_poland()),
 	}
 
 

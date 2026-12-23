@@ -36,7 +36,7 @@ Invoices you submitted since that day appear under **Send earlier invoices**.
 
 | Status | Meaning |
 | --- | --- |
-| Waiting | Goes out within five minutes. A credit note waits for the invoice it corrects, a future invoice for its day. |
+| Waiting | Goes out within five minutes. A credit note waits for the invoice it corrects, a future invoice for its day (in Poland). |
 | Sending | On its way. The invoice cannot be cancelled now. |
 | Accepted | KSeF has it. In production it cannot be cancelled any more. Make a credit note. |
 | Rejected | KSeF refused it. Read the message, repair the cause and click **Send to KSeF**. |

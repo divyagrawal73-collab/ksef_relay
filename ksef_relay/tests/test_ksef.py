@@ -1,11 +1,13 @@
 """Real ERPNext documents, checked against the official schema and sent to a stand-in for KSeF."""
 
 import base64
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from frappe.utils import add_days, getdate, today
+from frappe.www.printview import get_html_and_style
 from lxml import etree
 
 from ksef_relay import api, sending
@@ -18,6 +20,7 @@ from ksef_relay.tests import company as c
 from ksef_relay.tests.fake_ksef import FakeKsef
 
 NIP = "5260250274"
+DATE_IN_POLAND = sending.date_in_poland
 
 
 class Xml:
@@ -47,6 +50,7 @@ class KsefTest(FrappeTestCase):
 			(sending, "sign_in", lambda connection: self.ksef),
 			(sending, "send_soon", lambda connection: None),
 			(sending, "PATIENCE", 0),
+			(sending, "date_in_poland", lambda: getdate(today())),
 		):
 			patcher = patch.object(target, name, value)
 			patcher.start()
@@ -276,7 +280,7 @@ class KsefTest(FrappeTestCase):
 		self.assertEqual((doc.ksef_status, doc.ksef_number), ("Accepted", record.ksef_number))
 		self.assertIn(record.ksef_number, ksef_qr(doc))
 		self.assertIn("data:image/svg+xml", ksef_qr(doc))
-		html = frappe.get_print("Sales Invoice", doc.name, "Standard")
+		html = get_html_and_style("Sales Invoice", doc.name, "Standard")["html"]
 		self.assertIn("ksef-qr", html)
 		self.fails("cannot be taken back", doc.cancel)
 		self.fails("already", api.send, doc.name)
@@ -369,10 +373,20 @@ class KsefTest(FrappeTestCase):
 		self.assertFalse(frappe.db.exists("KSeF Invoice", doc.name))
 
 	def test_future_invoice_waits(self):
-		doc = c.make_invoice(posting_date=today())
-		frappe.db.set_value("KSeF Invoice", doc.name, "posting_date", add_days(today(), 1))
+		yesterday = getdate(add_days(today(), -1))
+		with patch.object(sending, "date_in_poland", lambda: yesterday):
+			doc = c.make_invoice()
+			self.assertIn("on the day", self.record(doc).message)
+			self.send()
+			self.assertFalse(self.ksef.received)
 		self.send()
-		self.assertFalse(self.ksef.received)
+		self.assertEqual(self.record(doc).status, "Accepted")
+
+	def test_date_in_poland(self):
+		moment = datetime(2026, 12, 23, 23, 30, tzinfo=timezone.utc)
+		with patch.object(sending, "datetime") as clock:
+			clock.now.side_effect = moment.astimezone
+			self.assertEqual(str(DATE_IN_POLAND()), "2026-12-24")
 
 	def test_ksef_away_and_access_denied(self):
 		doc = c.make_invoice()
