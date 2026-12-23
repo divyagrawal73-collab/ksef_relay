@@ -39,6 +39,8 @@ Invoices you submitted since that day appear under **Send earlier invoices**.
 3. Open one. If the supplier is new, click **Add as supplier**.
 4. Click **Make Purchase Invoice**. Check the saved draft and its accounts, then submit it. If its total differs from the one in KSeF, you are told.
 
+An invoice in another currency needs a payable account in that currency. Check the exchange rate in the draft: ERPNext uses its own, not the one the supplier used for the VAT. A simplified invoice becomes one row, because it has no amounts per item.
+
 Rows have no item, unless a barcode or the *Supplier Part Number* in the item matches. If a price has more digits than ERPNext keeps, the row has the quantity 1 and the exact amount, and the real quantity is in its text.
 
 Corrections, advance and settlement invoices can be read here, but not turned into a draft. Enter them by hand and choose them in the field **Purchase Invoice**. Use **Put aside** for what you do not want to book. Whether you may deduct the VAT is not checked.

@@ -4,8 +4,9 @@ import base64
 from datetime import datetime, timedelta, timezone
 
 import frappe
+from erpnext.accounts.party import get_party_account
 from frappe import _
-from frappe.utils import flt, get_datetime, getdate, now_datetime, today
+from frappe.utils import escape_html, flt, get_datetime, getdate, now_datetime, today
 from lxml import etree
 
 from ksef_relay import nip as numbers
@@ -256,22 +257,66 @@ def make_draft(record, supplier: str | None = None):
 	)
 	if content["due"] and getdate(content["due"]) >= getdate(today()):
 		doc.update({"due_date": content["due"], "ignore_default_payment_terms_template": 1})
-	for line in content["lines"]:
+	doc.credit_to = find_payable_account(con.company, supplier, record.currency)
+	for line in get_rows(content):
 		doc.append("items", make_row(line, find_item(line, supplier), con.company))
 	for description, amount in content["taxes"]:
 		if con.purchase_tax_account:
-			doc.append(
-				"taxes",
-				{
-					"category": "Total",
-					"add_deduct_tax": "Add",
-					"charge_type": "Actual",
-					"account_head": con.purchase_tax_account,
-					"description": description,
-					"tax_amount": amount,
-				},
-			)
+			add_amount(doc, con.purchase_tax_account, description, amount)
+	round_off = frappe.get_cached_value("Company", con.company, "round_off_account")
+	if round_off and (rest := get_rounding(content)):
+		add_amount(doc, round_off, _("Rounding"), rest)
+	if record.kind == "Upr" and not content["taxes"]:
+		frappe.msgprint(
+			_("This simplified invoice does not say how much VAT it holds. Enter the VAT yourself.")
+		)
 	return doc.insert()
+
+
+def find_payable_account(company: str, supplier: str, currency: str) -> str | None:
+	"""ERPNext wants an account in the currency of the invoice, but does not look for one."""
+	usual = get_party_account("Supplier", supplier, company)
+	if usual and frappe.get_cached_value("Account", usual, "account_currency") == currency:
+		return usual
+	filters = {"company": company, "account_type": "Payable", "is_group": 0, "disabled": 0}
+	return frappe.db.get_value("Account", {**filters, "account_currency": currency}) or usual
+
+
+def add_amount(doc, account: str, description: str, amount: float) -> None:
+	doc.append(
+		"taxes",
+		{
+			"category": "Total",
+			"add_deduct_tax": "Add",
+			"charge_type": "Actual",
+			"account_head": account,
+			"description": description,
+			"tax_amount": amount,
+			"cost_center": frappe.get_cached_value("Company", doc.company, "cost_center"),
+		},
+	)
+
+
+def get_net(content: dict) -> float:
+	return flt(content["total"] - sum(amount for _name, amount in content["taxes"]), 2)
+
+
+def get_rows(content: dict) -> list[dict]:
+	"""Simplified invoices name what was sold, but the only amounts are those of the whole invoice."""
+	lines = content["lines"]
+	if any(x["net"] for x in lines) or not content["total"]:
+		return lines
+	text = ", ".join(x["text"] for x in lines if x["text"])
+	return [
+		{"text": text, "code": "", "gtin": "", "quantity": 1, "unit": "", "net": get_net(content), "rate": ""}
+	]
+
+
+def get_rounding(content: dict) -> float:
+	"""Some programs round each row, others the whole invoice. A bigger difference is left for a person."""
+	rows = get_rows(content)
+	rest = flt(get_net(content) - sum(x["net"] for x in rows), 2)
+	return rest if abs(rest) <= 0.01 * (len(rows) + 1) else 0
 
 
 def make_row(line: dict, item: str | None, company: str) -> dict:
@@ -289,7 +334,7 @@ def make_row(line: dict, item: str | None, company: str) -> dict:
 	return {
 		"item_code": item,
 		"item_name": text[:140] or "-",
-		"description": text or "-",
+		"description": escape_html(text) or "-",
 		"qty": quantity,
 		"rate": price,
 		"uom": unit,

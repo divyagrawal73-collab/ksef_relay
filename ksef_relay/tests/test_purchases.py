@@ -152,6 +152,50 @@ class PurchaseTest(test_ksef.Base):
 		self.make(number)
 		self.assertIn("invoice in KSeF says", str(frappe.message_log))
 
+	def test_other_currency(self):
+		rate = {"from_currency": "EUR", "to_currency": "PLN", "exchange_rate": 4.25, "for_buying": 1}
+		frappe.get_doc({"doctype": "Currency Exchange", "date": today(), **rate}).insert()
+		number = self.arrive(change={"<KodWaluty>PLN": "<KodWaluty>EUR"})
+		self.fetch()
+		account = c.make_account("Dostawcy EUR", "Accounts Payable", "Payable", account_currency="EUR")
+		doc = self.make(number)
+		self.assertEqual((doc.currency, flt(doc.grand_total, 2)), ("EUR", 504.87))
+		self.assertEqual(flt(doc.base_grand_total, 2), flt(504.87 * doc.conversion_rate, 2))
+		self.assertGreater(doc.conversion_rate, 1)
+		self.assertEqual(doc.credit_to, account)
+		doc.submit()
+
+	def test_strange_text(self):
+		text = "&lt;script&gt;alert(1)&lt;/script&gt; &lt;5 mm &amp; co"
+		number = self.arrive(change={"Papier biurowy A4": text})
+		self.fetch()
+		doc = self.make(number)
+		self.assertNotIn("<script", doc.items[0].description + doc.items[0].item_name)
+		self.assertIn("5 mm", doc.items[0].description)
+
+	def test_rounding(self):
+		small = self.arrive(change={"<P_15>504.87</P_15>": "<P_15>504.90</P_15>"})
+		large = self.arrive(change={"<P_15>504.87</P_15>": "<P_15>510</P_15>"})
+		self.fetch()
+		doc = self.make(small)
+		self.assertEqual((flt(doc.grand_total, 2), flt(doc.taxes[-1].tax_amount, 2)), (504.9, 0.03))
+		self.assertEqual(flt(self.make(large).grand_total, 2), 504.87)
+
+	def test_simplified_invoice(self):
+		"""Only the names of the items and the amounts of the whole invoice."""
+		no_amounts = {f"<P_11>{x}</P_11>": "" for x in ("219.90", "146.75", "49.90")}
+		no_vat = {"<P_14_1>84.33</P_14_1>": "", "<P_14_2>3.99</P_14_2>": ""}
+		usual = self.arrive(change=no_amounts, kind="Upr")
+		without_vat = self.arrive(change={**no_amounts, **no_vat}, kind="Upr")
+		self.fetch()
+		doc = self.make(usual)
+		self.assertEqual([(x.qty, flt(x.amount, 2)) for x in doc.items], [(1, 416.55)])
+		self.assertIn("Kabel sieciowy", doc.items[0].description)
+		self.assertEqual(flt(doc.grand_total, 2), 504.87)
+		frappe.clear_messages()
+		self.assertEqual(flt(self.make(without_vat).grand_total, 2), 504.87)
+		self.assertIn("simplified invoice", str(frappe.message_log))
+
 	def test_prices_with_tax(self):
 		number = self.arrive(
 			change={

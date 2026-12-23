@@ -41,6 +41,8 @@ Koszty wysyłki i inne opłaty muszą być pozycją faktury.
 3. Otwórz fakturę. Jeśli dostawca jest nowy, kliknij **Dodaj dostawcę**.
 4. Kliknij **Utwórz fakturę zakupu**. Sprawdź zapisany szkic i konta, a potem go zatwierdź.
 
+Faktura w innej walucie wymaga konta zobowiązań w tej walucie. Sprawdź kurs w szkicu: ERPNext używa własnego kursu, a nie kursu dostawcy.
+
 Korekty, faktury zaliczkowe i rozliczeniowe można tu przeczytać, ale trzeba je wprowadzić ręcznie i powiązać w polu **Faktura zakupu**. Aplikacja nie sprawdza prawa do odliczenia VAT.
 
 ## Statusy
