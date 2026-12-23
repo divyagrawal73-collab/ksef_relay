@@ -32,6 +32,19 @@ Shipping and other charges have to be an item. KSeF has no place for them among 
 
 Invoices you submitted since that day appear under **Send earlier invoices**.
 
+## 4. Get the invoices of suppliers
+
+1. In the connection, tick **Fetch the invoices of suppliers** and choose the **Account for input VAT**. The token or certificate needs the permission to view invoices.
+2. New ones appear under **From suppliers**, every 20 minutes. KSeF itself shows an invoice after two to three minutes. The first round goes back to the day in **Start with invoices of**.
+3. Open one. If the supplier is new, click **Add as supplier**.
+4. Click **Make Purchase Invoice**. Check the saved draft and its accounts, then submit it. If its total differs from the one in KSeF, you are told.
+
+Rows have no item, unless a barcode or the *Supplier Part Number* in the item matches. If a price has more digits than ERPNext keeps, the row has the quantity 1 and the exact amount, and the real quantity is in its text.
+
+Corrections, advance and settlement invoices can be read here, but not turned into a draft. Enter them by hand and choose them in the field **Purchase Invoice**. Use **Put aside** for what you do not want to book. Whether you may deduct the VAT is not checked.
+
+In the test system, **Suppliers > Send us a sample invoice** lets a made-up company send you one.
+
 ## What a status means
 
 | Status | Meaning |

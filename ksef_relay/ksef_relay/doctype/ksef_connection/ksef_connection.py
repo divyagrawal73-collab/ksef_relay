@@ -38,7 +38,15 @@ class KSeFConnection(Document):
 				self.set(field, None)
 		if self.environment == "Test" or (before.environment == "Test" and self.nip == before.nip):
 			self.nip = None
-		self.update({"problem": None, "hold_until": None, "last_contact": None})
+		self.update(
+			{
+				"purchases_until": None,
+				"purchase_problem": None,
+				"problem": None,
+				"hold_until": None,
+				"last_contact": None,
+			}
+		)
 
 	def get_end_of_access(self):
 		if self.sign_in_with == "Certificate" and self.environment != "Test":

@@ -1,6 +1,6 @@
 # Przewodnik
 
-KSeF Relay wysyła faktury sprzedaży z ERPNext do Krajowego Systemu e-Faktur.
+KSeF Relay wysyła faktury sprzedaży z ERPNext do Krajowego Systemu e-Faktur i pobiera stamtąd faktury od dostawców.
 
 > **Nowa aplikacja.** Faktury z ERPNext ze wszystkimi stawkami i oznaczeniami VAT, korekty, faktury w innych walutach i z rabatami zostały przyjęte przez oficjalny system **testowy** Ministerstwa Finansów. Nikt jeszcze nie używał jej produkcyjnie. Zacznij od systemu testowego lub demo i pokaż wyniki księgowej lub księgowemu.
 
@@ -34,6 +34,15 @@ Koszty wysyłki i inne opłaty muszą być pozycją faktury.
 4. Kliknij **Sprawdź połączenie**.
 5. Wyślij jedną fakturę, otwórz ją przyciskiem **Sprawdź w KSeF** i porównaj ze swoją.
 
+## 4. Pobieraj faktury od dostawców
+
+1. W połączeniu zaznacz **Pobieraj faktury od dostawców** i wybierz **Konto VAT naliczonego**. Token lub certyfikat musi mieć uprawnienie do przeglądania faktur.
+2. Nowe faktury pojawiają się co 20 minut w **From suppliers**. Pierwsze pobranie sięga do daty, od której faktury mają trafiać do KSeF.
+3. Otwórz fakturę. Jeśli dostawca jest nowy, kliknij **Dodaj dostawcę**.
+4. Kliknij **Utwórz fakturę zakupu**. Sprawdź zapisany szkic i konta, a potem go zatwierdź.
+
+Korekty, faktury zaliczkowe i rozliczeniowe można tu przeczytać, ale trzeba je wprowadzić ręcznie i powiązać w polu **Faktura zakupu**. Aplikacja nie sprawdza prawa do odliczenia VAT.
+
 ## Statusy
 
 | Status | Znaczenie |
@@ -50,6 +59,6 @@ Koszty wysyłki i inne opłaty muszą być pozycją faktury.
 - **Liczy się data.** Fakturę, która dotrze po dacie wystawienia, KSeF traktuje jako wystawioną offline. Musi dotrzeć najpóźniej następnego dnia roboczego.
 - **Korekty** twórz z faktury: *Utwórz > Zwrot*. Zawierają różnicę, z ujemnymi ilościami.
 - **Własne wydruki:** wstaw `{{ ksef_qr(doc) }}` tam, gdzie ma być kod QR.
-- **Nieobsługiwane:** faktury zaliczkowe i rozliczeniowe, procedury marży, samofakturowanie, załączniki, pobieranie faktur zakupu, certyfikaty offline (drugi kod QR), JPK.
+- **Nieobsługiwane:** faktury zaliczkowe i rozliczeniowe, procedury marży, samofakturowanie, załączniki, certyfikaty offline (drugi kod QR), JPK.
 
 Ten przewodnik nie jest poradą podatkową.

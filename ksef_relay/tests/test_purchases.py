@@ -1,0 +1,211 @@
+"""Invoices of suppliers: found in a stand-in for KSeF, booked in a real ERPNext."""
+
+from datetime import datetime, timedelta, timezone
+
+import frappe
+from frappe.utils import add_days, flt, getdate, today
+
+from ksef_relay import api, purchases
+from ksef_relay.client import KsefUnavailable, parse_time
+from ksef_relay.invoice import find_errors
+from ksef_relay.sandbox import make_sample
+from ksef_relay.tests import company as c
+from ksef_relay.tests import test_ksef
+
+SELLER = "1111111111"
+
+
+class PurchaseTest(test_ksef.Base):
+	def setUp(self):
+		super().setUp()
+		self.now = datetime.now(timezone.utc)
+		account = c.make_account("VAT naliczony", "Duties and Taxes", "Tax")
+		self.con.update({"fetch_purchases": 1, "purchase_tax_account": account}).save()
+
+	def arrive(self, days=1, change=None, **more):
+		xml = make_sample(SELLER, test_ksef.NIP)
+		names = {"Hurtownia Testowa Sp. z o.o.": "_KR Hurtownia"}
+		for old, new in {**names, **(change or {})}.items():
+			self.assertIn(old.encode(), xml)
+			xml = xml.replace(old.encode(), new.encode())
+		return self.ksef.add_purchase(xml, self.now - timedelta(days=days), **more)
+
+	def fetch(self):
+		purchases.fetch(self.con.name)
+		self.con.reload()
+
+	def get(self, number):
+		return frappe.get_doc("KSeF Purchase", number)
+
+	def make(self, number):
+		supplier = api.make_supplier(number)
+		return frappe.get_doc("Purchase Invoice", api.make_purchase_invoice(number, supplier))
+
+	def test_sample_is_valid(self):
+		self.assertEqual(find_errors(make_sample(SELLER, test_ksef.NIP)), [])
+
+	def test_fetch(self):
+		number = self.arrive()
+		self.fetch()
+		doc = self.get(number)
+		self.assertEqual((doc.status, doc.seller_nip, doc.total), ("New", SELLER, 504.87))
+		self.assertEqual(doc.bill_date, getdate(doc.bill_date))
+		self.assertTrue(doc.xml.startswith("<?xml"))
+		self.assertFalse(self.con.purchase_problem)
+		self.assertLess(self.now - parse_time(self.con.purchases_until), timedelta(minutes=1))
+		searches = len(self.ksef.searches)
+		self.fetch()
+		self.assertEqual(len(self.ksef.searches), searches + 1)
+		self.assertEqual(self.ksef.downloads, 1)
+		self.assertEqual(api.get_overview(self.con.name)["purchases"], 1)
+
+	def test_long_time_and_many_pages(self):
+		self.con.db_set("start_date", add_days(today(), -250))
+		numbers = [self.arrive(days) for days in (240, 200, 120, 100, 99, 98, 97, 5)]
+		self.fetch()
+		self.assertEqual(frappe.db.count("KSeF Purchase", {"name": ("in", numbers)}), len(numbers))
+
+	def test_more_than_one_search_can_show(self):
+		self.ksef.limit = 3
+		numbers = [self.arrive(days) for days in range(20, 8, -1)]
+		for _round in range(3):
+			self.fetch()
+		self.assertEqual(frappe.db.count("KSeF Purchase", {"name": ("in", numbers)}), len(numbers))
+
+	def test_downloads_are_limited(self):
+		numbers = [self.arrive(days) for days in range(1, purchases.DOWNLOADS + 4)]
+		self.fetch()
+		self.assertEqual(self.ksef.downloads, purchases.DOWNLOADS)
+		self.fetch()
+		self.assertEqual(self.ksef.downloads, len(numbers))
+
+	def test_changed_file_is_not_kept(self):
+		number = self.arrive()
+		self.ksef.purchases[0] = (self.ksef.purchases[0][0], b"<Faktura/>")
+		self.fetch()
+		self.assertFalse(self.get(number).xml)
+		self.fails("not here yet", api.make_purchase_invoice, number)
+
+	def test_ksef_away(self):
+		def away(*args):
+			raise KsefUnavailable("away")
+
+		self.arrive()
+		self.ksef.call = away
+		self.fetch()
+		self.assertFalse(self.con.purchases_until)
+		del self.ksef.call
+		self.fetch()
+		self.assertEqual(len(frappe.get_all("KSeF Purchase", {"connection": self.con.name})), 1)
+
+	def test_book(self):
+		number = self.arrive()
+		self.fetch()
+		doc = self.make(number)
+		self.assertEqual(flt(doc.grand_total, 2), 504.87)
+		self.assertEqual([flt(x.amount, 2) for x in doc.items], [219.9, 146.75, 49.9])
+		self.assertEqual([x.tax_amount for x in doc.taxes], [84.33, 3.99])
+		self.assertEqual((doc.items[0].qty, doc.items[0].rate, doc.items[1].qty), (10, 21.99, 1))
+		self.assertIn("45.5 m", doc.items[1].item_name)
+		self.assertEqual(doc.due_date, getdate(purchases.read(self.get(number).xml)["due"]))
+		self.assertEqual(self.get(number).status, "Draft")
+		self.fails("made from this invoice already", api.make_purchase_invoice, number)
+		doc.submit()
+		self.assertEqual((self.get(number).status, self.get(number).purchase_invoice), ("Booked", doc.name))
+		doc.cancel()
+		self.assertEqual((self.get(number).status, self.get(number).purchase_invoice), ("New", None))
+		again = self.make(number)
+		self.assertEqual(again.supplier, doc.supplier)
+		again.delete()
+		self.assertEqual(self.get(number).status, "New")
+
+	def test_unknown_supplier(self):
+		number = self.arrive()
+		self.fetch()
+		self.fails("Choose the supplier", api.make_purchase_invoice, number)
+
+	def test_supplier_with_the_same_name(self):
+		number = self.arrive()
+		self.fetch()
+		supplier = api.make_supplier(number)
+		frappe.db.set_value("Supplier", supplier, "tax_id", None)
+		self.fails("has this name", api.make_supplier, number)
+		self.assertEqual(
+			frappe.db.get_value("Purchase Invoice", api.make_purchase_invoice(number, supplier), "supplier"),
+			supplier,
+		)
+
+	def test_due_date_beats_the_terms_of_the_supplier(self):
+		number = self.arrive()
+		self.fetch()
+		term = {"invoice_portion": 100, "due_date_based_on": "Day(s) after invoice date", "credit_days": 60}
+		terms = frappe.get_doc(
+			{"doctype": "Payment Terms Template", "template_name": "_KR 60", "terms": [term]}
+		)
+		frappe.db.set_value("Supplier", api.make_supplier(number), "payment_terms", terms.insert().name)
+		self.assertEqual(self.make(number).due_date, getdate(purchases.read(self.get(number).xml)["due"]))
+
+	def test_other_total_is_told(self):
+		number = self.arrive(total=505)
+		self.fetch()
+		frappe.clear_messages()
+		self.make(number)
+		self.assertIn("invoice in KSeF says", str(frappe.message_log))
+
+	def test_prices_with_tax(self):
+		number = self.arrive(
+			change={
+				"<P_11>219.90</P_11>": "<P_11A>270.48</P_11A>",
+				"<P_9A>21.99</P_9A>": "<P_9B>27.048</P_9B>",
+			}
+		)
+		self.fetch()
+		self.assertEqual(flt(self.make(number).grand_total, 2), 504.87)
+
+	def test_item_of_the_supplier(self):
+		number = self.arrive()
+		self.fetch()
+		supplier = api.make_supplier(number)
+		item = frappe.get_doc("Item", c.ITEM)
+		item.append("supplier_items", {"supplier": supplier, "supplier_part_no": "PAP-A4"})
+		item.save()
+		doc = self.make(number)
+		self.assertEqual([x.item_code for x in doc.items], [c.ITEM, None, None])
+		self.assertEqual(flt(doc.grand_total, 2), 504.87)
+
+	def test_corrections_are_left_to_people(self):
+		number = self.arrive(kind="Kor")
+		self.fetch()
+		self.fails("by hand", api.make_purchase_invoice, number)
+		self.assertFalse(api.get_content(number)["can_make"])
+
+	def test_link_and_set_aside_by_hand(self):
+		first, second = self.arrive(2), self.arrive(1)
+		self.fetch()
+		invoice = self.make(first)
+		record = self.get(first)
+		record.purchase_invoice = None
+		record.save()
+		self.assertEqual(record.status, "New")
+		self.assertFalse(frappe.db.get_value("Purchase Invoice", invoice.name, "ksef_number"))
+		record.purchase_invoice = invoice.name
+		record.save()
+		self.assertEqual(record.status, "Draft")
+		self.assertEqual(frappe.db.get_value("Purchase Invoice", invoice.name, "ksef_number"), first)
+		self.fails("There is a Purchase Invoice", api.set_aside, first, True)
+		api.set_aside(second, True)
+		self.assertEqual(self.get(second).status, "Set aside")
+		api.set_aside(second, False)
+		self.assertEqual(self.get(second).status, "New")
+
+	def test_dangerous_xml(self):
+		text = '<!DOCTYPE a [<!ENTITY x SYSTEM "file:///etc/hostname">]><Faktura><Fa><P_15>1</P_15><FaWiersz><P_7>&x;</P_7></FaWiersz></Fa></Faktura>'
+		self.assertEqual(purchases.read(text)["lines"][0]["text"], "")
+
+	def test_permissions(self):
+		number = self.arrive()
+		self.fetch()
+		frappe.set_user("Guest")
+		self.addCleanup(frappe.set_user, "Administrator")
+		for action in (api.get_content, api.make_purchase_invoice, api.make_supplier, api.download_purchase):
+			self.assertRaises(frappe.PermissionError, action, number)

@@ -1,7 +1,7 @@
 {
  "actions": [],
  "autoname": "field:company",
- "creation": "2026-12-24 02:30:00.000000",
+ "creation": "2026-12-24 03:00:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -13,6 +13,7 @@
   "send_on_submit",
   "check_first",
   "send_private",
+  "fetch_purchases",
   "access_section",
   "setup_html",
   "nip",
@@ -30,7 +31,12 @@
   "krs",
   "regon",
   "bdo",
+  "purchase_section",
+  "purchase_tax_account",
+  "column_break_4",
+  "purchase_problem",
   "hidden_section",
+  "purchases_until",
   "certificate",
   "private_key",
   "hold_until"
@@ -93,6 +99,13 @@
    "label": "Also send invoices of private persons",
    "default": "0",
    "description": "KSeF does not ask for them. This means customers of the type Individual without a Tax ID."
+  },
+  {
+   "fieldname": "fetch_purchases",
+   "fieldtype": "Check",
+   "label": "Fetch the invoices of suppliers",
+   "default": "0",
+   "description": "Looks every 20 minutes for invoices that name this company as the buyer."
   },
   {
    "fieldname": "access_section",
@@ -203,9 +216,41 @@
    "length": 20
   },
   {
+   "fieldname": "purchase_section",
+   "fieldtype": "Section Break",
+   "label": "Invoices of suppliers",
+   "depends_on": "fetch_purchases"
+  },
+  {
+   "fieldname": "purchase_tax_account",
+   "fieldtype": "Link",
+   "label": "Account for input VAT",
+   "options": "Account",
+   "description": "Used in the drafts of Purchase Invoices"
+  },
+  {
+   "fieldname": "column_break_4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "purchase_problem",
+   "fieldtype": "Small Text",
+   "label": "Problem",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "purchase_problem"
+  },
+  {
    "fieldname": "hidden_section",
    "fieldtype": "Section Break",
    "hidden": 1
+  },
+  {
+   "fieldname": "purchases_until",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
   },
   {
    "fieldname": "certificate",
@@ -235,9 +280,13 @@
   {
    "link_doctype": "KSeF Invoice",
    "link_fieldname": "connection"
+  },
+  {
+   "link_doctype": "KSeF Purchase",
+   "link_fieldname": "connection"
   }
  ],
- "modified": "2026-12-24 02:30:00.000000",
+ "modified": "2026-12-24 03:00:00.000000",
  "modified_by": "Administrator",
  "module": "KSeF Relay",
  "name": "KSeF Connection",

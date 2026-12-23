@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Faktura xmlns="http://crd.gov.pl/wzor/2025/06/25/13775/"><Naglowek><KodFormularza kodSystemowy="FA (3)" wersjaSchemy="1-0E">FA</KodFormularza><WariantFormularza>3</WariantFormularza><DataWytworzeniaFa>{MOMENT}</DataWytworzeniaFa><SystemInfo>KSeF Relay</SystemInfo></Naglowek>
+<Podmiot1><DaneIdentyfikacyjne><NIP>{SELLER}</NIP><Nazwa>Hurtownia Testowa Sp. z o.o.</Nazwa></DaneIdentyfikacyjne><Adres><KodKraju>PL</KodKraju><AdresL1>ul. Przykładowa 7</AdresL1><AdresL2>00-001 Warszawa</AdresL2></Adres></Podmiot1>
+<Podmiot2><DaneIdentyfikacyjne><NIP>{BUYER}</NIP><Nazwa>Firma Testowa</Nazwa></DaneIdentyfikacyjne><Adres><KodKraju>PL</KodKraju><AdresL1>ul. Testowa 1</AdresL1></Adres><JST>2</JST><GV>2</GV></Podmiot2>
+<Fa><KodWaluty>PLN</KodWaluty><P_1>{TODAY}</P_1><P_2>FS/{NUMBER}</P_2><P_13_1>366.65</P_13_1><P_14_1>84.33</P_14_1><P_13_2>49.90</P_13_2><P_14_2>3.99</P_14_2><P_15>504.87</P_15>
+<Adnotacje><P_16>2</P_16><P_17>2</P_17><P_18>2</P_18><P_18A>2</P_18A><Zwolnienie><P_19N>1</P_19N></Zwolnienie><NoweSrodkiTransportu><P_22N>1</P_22N></NoweSrodkiTransportu><P_23>2</P_23><PMarzy><P_PMarzyN>1</P_PMarzyN></PMarzy></Adnotacje><RodzajFaktury>VAT</RodzajFaktury>
+<FaWiersz><NrWierszaFa>1</NrWierszaFa><P_7>Papier biurowy A4</P_7><Indeks>PAP-A4</Indeks><P_8A>szt.</P_8A><P_8B>10</P_8B><P_9A>21.99</P_9A><P_11>219.90</P_11><P_12>23</P_12></FaWiersz>
+<FaWiersz><NrWierszaFa>2</NrWierszaFa><P_7>Kabel sieciowy</P_7><Indeks>KAB-01</Indeks><P_8A>m</P_8A><P_8B>45.5</P_8B><P_9A>3.2253</P_9A><P_11>146.75</P_11><P_12>23</P_12></FaWiersz>
+<FaWiersz><NrWierszaFa>3</NrWierszaFa><P_7>Woda mineralna</P_7><P_8A>szt.</P_8A><P_8B>20</P_8B><P_9A>2.495</P_9A><P_11>49.90</P_11><P_12>8</P_12></FaWiersz>
+<Platnosc><TerminPlatnosci><Termin>{DUE}</Termin></TerminPlatnosci><FormaPlatnosci>6</FormaPlatnosci></Platnosc></Fa></Faktura>

@@ -33,13 +33,22 @@ doc_events = {
 		"on_cancel": "ksef_relay.events.on_cancel",
 		"on_trash": "ksef_relay.events.on_trash",
 		"before_rename": "ksef_relay.events.before_rename",
-	}
+	},
+	"Purchase Invoice": {
+		"on_update": "ksef_relay.purchases.on_change",
+		"on_submit": "ksef_relay.purchases.on_change",
+		"on_cancel": "ksef_relay.purchases.on_change",
+		"on_trash": "ksef_relay.purchases.on_change",
+	},
 }
 
 # The record follows its invoice. It must not stop anybody from deleting a draft or a cancelled one.
-ignore_links_on_delete = ["KSeF Invoice"]
+ignore_links_on_delete = ["KSeF Invoice", "KSeF Purchase"]
 
 scheduler_events = {
-	"cron": {"*/5 * * * *": ["ksef_relay.sending.send_all"]},
+	"cron": {
+		"*/5 * * * *": ["ksef_relay.sending.send_all"],
+		"7,27,47 * * * *": ["ksef_relay.purchases.fetch_all"],
+	},
 	"daily": ["ksef_relay.ksef_relay.doctype.ksef_connection.ksef_connection.remind"],
 }

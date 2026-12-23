@@ -1,9 +1,10 @@
 """Behaves like the client for KSeF, and can go wrong on demand."""
 
 import base64
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 
-from ksef_relay.client import KsefError, KsefUnavailable
+from ksef_relay.client import KsefError, KsefUnavailable, parse_time
 from ksef_relay.invoice import NS, find_errors
 
 
@@ -16,6 +17,11 @@ class FakeKsef:
 		self.lose_answers = 0  # invoices that arrive without us hearing about it
 		self.next_status = []
 		self.hidden = False
+		self.purchases = []  # (entry of the list, file)
+		self.searches = []
+		self.page = 2
+		self.limit = 1000
+		self.downloads = 0
 
 	# as the client
 
@@ -61,7 +67,51 @@ class FakeKsef:
 	def get_invoice(self, session, reference):
 		return self.answers[reference]
 
+	def add_purchase(self, xml, moment, kind="Vat", total=None):
+		"""An invoice that a supplier sent to us."""
+		from lxml import etree
+
+		root = etree.fromstring(xml)
+		get = lambda tag: root.findtext(f".//{{{NS}}}{tag}")  # noqa: E731
+		entry = {
+			"ksefNumber": f"2222222222-20261224-0000000000{len(self.purchases):02d}-BB",
+			"invoiceNumber": get("P_2"),
+			"issueDate": get("P_1"),
+			"permanentStorageDate": moment.isoformat(),
+			"seller": {"nip": get("NIP"), "name": get("Nazwa")},
+			"currency": get("KodWaluty"),
+			"invoiceType": kind,
+			"netAmount": 416.55,
+			"grossAmount": total or float(get("P_15")),
+			"invoiceHash": base64.b64encode(sha256(xml).digest()).decode(),
+		}
+		self.purchases.append((entry, xml))
+		return entry["ksefNumber"]
+
+	def call(self, method, path, data=None):
+		assert path.startswith("/invoices/query/metadata?") and data["subjectType"] == "Subject2"
+		dates = data["dateRange"]
+		start = parse_time(dates["from"])
+		end = parse_time(dates["to"]) if "to" in dates else datetime.now(timezone.utc)
+		assert end - start <= timedelta(days=100)
+		self.searches.append((start, end))
+		inside = lambda x: start <= parse_time(x["permanentStorageDate"]) <= end  # noqa: E731
+		found = sorted(
+			(x[0] for x in self.purchases if inside(x[0])), key=lambda x: x["permanentStorageDate"]
+		)
+		first = int(path.split("pageOffset=")[1]) * self.page
+		reached = found[: self.limit]
+		return {
+			"invoices": reached[first : first + self.page],
+			"hasMore": len(reached) > first + self.page,
+			"isTruncated": len(found) > self.limit,
+			"permanentStorageHwmDate": datetime.now(timezone.utc).isoformat(),
+		}
+
 	def download(self, number):
+		self.downloads += 1
+		if found := next((x[1] for x in self.purchases if x[0]["ksefNumber"] == number), None):
+			return found
 		if self.hidden:
 			raise KsefError("Not there yet")
 		return next(x[1] for x in self.accepted.values() if x[0] == number)

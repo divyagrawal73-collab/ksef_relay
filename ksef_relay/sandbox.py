@@ -4,6 +4,8 @@ the Ministry allows there and only there. Nobody has to sign up for it."""
 import random
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes
@@ -45,6 +47,31 @@ def make_seal(nip: str):
 		.sign(key, hashes.SHA256())
 	)
 	return key, certificate
+
+
+def send_sample(buyer: str) -> None:
+	"""Another made-up company sends an invoice to ours."""
+	seller = make_nip()
+	client = Client("Test", seller)
+	client.sign_in_with_certificate(*make_seal(seller))
+	session = client.open_session()
+	session.send(make_sample(seller, buyer))
+	session.close()
+
+
+def make_sample(seller: str, buyer: str) -> bytes:
+	now = datetime.now(ZoneInfo("Europe/Warsaw"))
+	xml = (Path(__file__).parent / "schema" / "sample.xml").read_text("utf-8")
+	for key, value in {
+		"SELLER": seller,
+		"BUYER": buyer,
+		"MOMENT": f"{now.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}",
+		"TODAY": f"{now:%Y-%m-%d}",
+		"DUE": f"{now + timedelta(days=14):%Y-%m-%d}",
+		"NUMBER": f"{now:%Y%m%d/%H%M%S}",
+	}.items():
+		xml = xml.replace("{" + key + "}", value)
+	return xml.encode()
 
 
 def make_token(nip: str) -> str:

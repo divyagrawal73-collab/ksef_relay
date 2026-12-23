@@ -47,6 +47,9 @@ def codes(after, **more):
 FIELDS = {
 	"Item Tax Template": codes("company"),
 	"Sales Taxes and Charges Template": codes("company"),
+	"Purchase Invoice": [
+		field("ksef_number", "Data", "KSeF number", insert_after="bill_date", read_only=1, no_copy=1),
+	],
 	"Sales Invoice": [
 		field(
 			"ksef_section",

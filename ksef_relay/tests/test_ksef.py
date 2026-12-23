@@ -34,7 +34,7 @@ class Xml:
 		return [x.text for x in self.root.iter(f"{{{NS}}}{tag}")]
 
 
-class KsefTest(FrappeTestCase):
+class Base(FrappeTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
@@ -66,6 +66,15 @@ class KsefTest(FrappeTestCase):
 			}
 		).insert()
 
+	def fails(self, text, action, *args, **values):
+		with self.assertRaises(frappe.ValidationError) as caught:
+			action(*args, **values)
+		messages = " ".join(str(m.get("message", m)) for m in frappe.message_log) + str(caught.exception)
+		self.assertIn(text, messages)
+		frappe.clear_messages()
+
+
+class KsefTest(Base):
 	def build(self, doc) -> Xml:
 		return Xml(build(doc, self.con))
 
@@ -75,13 +84,6 @@ class KsefTest(FrappeTestCase):
 
 	def record(self, doc):
 		return frappe.get_doc("KSeF Invoice", doc.name)
-
-	def fails(self, text, action, *args, **values):
-		with self.assertRaises(frappe.ValidationError) as caught:
-			action(*args, **values)
-		messages = " ".join(str(m.get("message", m)) for m in frappe.message_log) + str(caught.exception)
-		self.assertIn(text, messages)
-		frappe.clear_messages()
 
 	# ------------------------------------------------------------ the file
 
@@ -414,7 +416,9 @@ class KsefTest(FrappeTestCase):
 		api.queue_all(self.con.name, enqueue.call_args.kwargs["names"])
 		self.send()
 		self.assertEqual({self.record(d).status for d in docs}, {"Accepted"})
-		self.assertEqual(api.get_overview(self.con.name), {"missing": 0, "counts": {"Accepted": 2}})
+		self.assertEqual(
+			api.get_overview(self.con.name), {"missing": 0, "counts": {"Accepted": 2}, "purchases": 0}
+		)
 
 	# ------------------------------------------------------------ the connection
 

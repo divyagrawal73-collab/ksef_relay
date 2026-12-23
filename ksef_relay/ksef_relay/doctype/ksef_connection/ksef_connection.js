@@ -14,6 +14,7 @@ const read_file = (file) =>
 frappe.ui.form.on("KSeF Connection", {
 	setup(frm) {
 		frm.set_query("bank_account", () => ({ filters: { is_company_account: 1, company: frm.doc.company } }));
+		frm.set_query("purchase_tax_account", () => ({ filters: { company: frm.doc.company, is_group: 0 } }));
 	},
 
 	refresh(frm) {
@@ -22,7 +23,25 @@ frappe.ui.form.on("KSeF Connection", {
 		frm.add_custom_button(__("Invoices"), () =>
 			frappe.set_route("List", "KSeF Invoice", { connection: frm.docname })
 		);
+		if (frm.doc.enabled && frm.doc.fetch_purchases && frm.perm[0].write) {
+			frm.add_custom_button(__("Look for new ones now"), () => frm.trigger("fetch_now"), __("Suppliers"));
+			if (frm.doc.environment === "Test") {
+				frm.add_custom_button(
+					__("Send us a sample invoice"),
+					async () => {
+						await call(frm, "send_sample");
+						frappe.show_alert({ message: __("Sent. KSeF shows it after about three minutes, then look for new ones."), indicator: "green" });
+					},
+					__("Suppliers")
+				);
+			}
+		}
 		frm.trigger("show_overview");
+	},
+
+	async fetch_now(frm) {
+		await call(frm, "fetch_now");
+		frappe.show_alert({ message: __("Looking for new invoices"), indicator: "blue" });
 	},
 
 	environment(frm) {
@@ -109,7 +128,7 @@ frappe.ui.form.on("KSeF Connection", {
 	},
 
 	async show_overview(frm) {
-		const { counts, missing } = await call(frm, "get_overview", {}, "GET");
+		const { counts, missing, purchases } = await call(frm, "get_overview", {}, "GET");
 		const [, doctype, name] = frappe.get_route();
 		if (doctype !== frm.doctype || name !== frm.docname) return;
 		const failed = (counts.Rejected || 0) + (counts["Not ready"] || 0);
@@ -118,6 +137,7 @@ frappe.ui.form.on("KSeF Connection", {
 		if (waiting) parts.push(__("{0} waiting", [waiting]));
 		if (failed) parts.push(__("{0} need attention", [failed]));
 		if (missing) parts.push(__("{0} not sent", [missing]));
+		if (purchases) parts.push(__("{0} new from suppliers", [purchases]));
 		frm.dashboard.clear_headline();
 		frm.dashboard.set_headline(
 			frappe.utils.escape_html(`${__("Invoices")}: ${parts.join(", ")}`),
