@@ -50,6 +50,7 @@ Who made the invoice gets a notification when it is rejected.
 - **The date counts.** An invoice that arrives after its date is treated by KSeF as issued offline, and has to arrive by the next working day. So look at *Waiting* before you go home.
 - **The number has to be new.** KSeF accepts each invoice number once in ten years.
 - **Credit notes:** make them from the invoice with *Create > Return*. They hold the difference, with negative quantities. A credit note for an invoice from before KSeF is marked as such.
+- **Point of sale:** ERPNext sums up the sales of a shift in Sales Invoices. Those are sent, if the customer is a business.
 - **Rounded totals:** the invoice total stays exact, and the rounding is shown as a separate settlement.
 - **Own print formats:** put `{{ ksef_qr(doc) }}` where the QR code should be. It stays empty until KSeF has the invoice.
 - **Your own numbers:** two companies in one site are fine. Each has its own connection.

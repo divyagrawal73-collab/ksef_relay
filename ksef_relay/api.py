@@ -48,11 +48,11 @@ def set_certificate(connection: str, certificate: str, key: str, password: str |
 
 def get_missing(doc) -> list[str]:
 	invoice, record = frappe.qb.DocType("Sales Invoice"), frappe.qb.DocType("KSeF Invoice")
-	return (
+	rows = (
 		frappe.qb.from_(invoice)
 		.left_join(record)
 		.on((record.sales_invoice == invoice.name) & record.environment.isin([doc.environment, "Production"]))
-		.select(invoice.name)
+		.select(invoice.name, invoice.customer, invoice.tax_id, invoice.is_opening)
 		.where(
 			(invoice.company == doc.company)
 			& (invoice.docstatus == 1)
@@ -61,16 +61,15 @@ def get_missing(doc) -> list[str]:
 			& record.name.isnull()
 		)
 		.orderby(invoice.posting_date, invoice.creation)
-	).run(pluck=True)
+	).run(as_dict=True)
+	return [row.name for row in rows if events.is_needed(row, doc)]
 
 
 @frappe.whitelist(methods=["GET"])
 def get_overview(connection: str) -> dict:
 	doc = frappe.get_doc("KSeF Connection", connection)
 	doc.check_permission("read")
-	missing = [
-		n for n in get_missing(doc) if events.is_needed(frappe.get_cached_doc("Sales Invoice", n), doc)
-	]
+	missing = get_missing(doc)
 	counts = frappe.get_all(
 		"KSeF Invoice",
 		{"connection": doc.name, "environment": doc.environment},
@@ -88,14 +87,29 @@ def queue_missing(connection: str) -> int:
 	doc = get_own(connection)
 	if not doc.enabled:
 		frappe.throw(_("Switch the connection on first."))
-	count = 0
-	for name in get_missing(doc):
-		invoice = frappe.get_doc("Sales Invoice", name)
-		if events.is_needed(invoice, doc):
-			sending.queue(invoice, doc, send=False)
-			count += 1
+	missing = get_missing(doc)
+	frappe.enqueue(
+		"ksef_relay.api.queue_all",
+		queue="long",
+		timeout=3600,
+		job_id=f"ksef_relay_queue_{doc.name}",
+		deduplicate=True,
+		connection=doc.name,
+		names=missing,
+	)
+	return len(missing)
+
+
+def queue_all(connection: str, names: list[str]) -> None:
+	doc = frappe.get_doc("KSeF Connection", connection)
+	for name in names:
+		# Somebody may have sent or cancelled it in the meantime.
+		if frappe.db.get_value("Sales Invoice", name, "docstatus") != 1:
+			continue
+		if not frappe.db.exists("KSeF Invoice", {"name": name, "environment": doc.environment}):
+			sending.queue(frappe.get_doc("Sales Invoice", name), doc, send=False)
+			frappe.db.commit()  # nosemgrep
 	sending.send_soon(doc.name)
-	return count
 
 
 def get_invoice(name: str, permission: str):

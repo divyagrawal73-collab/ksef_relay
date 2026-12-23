@@ -132,7 +132,8 @@ frappe.ui.form.on("KSeF Connection", {
 					]),
 					async () => {
 						await call(frm, "queue_missing");
-						frm.reload_doc();
+						frappe.show_alert({ message: __("They go out in the background"), indicator: "blue" });
+						frm.remove_custom_button(__("Send earlier invoices ({0})", [missing]));
 					}
 				)
 			);

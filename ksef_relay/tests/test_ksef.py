@@ -409,7 +409,9 @@ class KsefTest(FrappeTestCase):
 		c.make_invoice(c.PERSON)
 		self.con.db_set("enabled", 1)
 		self.assertEqual(api.get_overview(self.con.name)["missing"], 2)
-		self.assertEqual(api.queue_missing(self.con.name), 2)
+		with patch.object(frappe, "enqueue") as enqueue:
+			self.assertEqual(api.queue_missing(self.con.name), 2)
+		api.queue_all(self.con.name, enqueue.call_args.kwargs["names"])
 		self.send()
 		self.assertEqual({self.record(d).status for d in docs}, {"Accepted"})
 		self.assertEqual(api.get_overview(self.con.name), {"missing": 0, "counts": {"Accepted": 2}})
