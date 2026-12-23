@@ -1,0 +1,277 @@
+{
+ "actions": [],
+ "autoname": "field:company",
+ "creation": "2026-12-24 02:20:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "environment",
+  "start_date",
+  "column_break_1",
+  "enabled",
+  "send_on_submit",
+  "check_first",
+  "send_private",
+  "access_section",
+  "setup_html",
+  "nip",
+  "sign_in_with",
+  "token",
+  "column_break_2",
+  "problem",
+  "last_contact",
+  "valid_until",
+  "invoice_section",
+  "bank_account",
+  "place",
+  "cash_method",
+  "column_break_3",
+  "krs",
+  "regon",
+  "bdo",
+  "hidden_section",
+  "certificate",
+  "private_key",
+  "hold_until"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "unique": 1,
+   "set_only_once": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "environment",
+   "fieldtype": "Select",
+   "label": "KSeF system",
+   "options": "Test\nDemo\nProduction",
+   "default": "Test",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Test: made-up companies only, names are replaced before sending. Demo: your own company, without legal effect. Production: real invoices."
+  },
+  {
+   "fieldname": "start_date",
+   "fieldtype": "Date",
+   "label": "Start with invoices of",
+   "reqd": 1,
+   "default": "Today",
+   "description": "Earlier invoices stay out of KSeF."
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Connection is on",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "send_on_submit",
+   "fieldtype": "Check",
+   "label": "Send invoices when they are submitted",
+   "default": "1"
+  },
+  {
+   "fieldname": "check_first",
+   "fieldtype": "Check",
+   "label": "Refuse to submit invoices that KSeF would not take",
+   "default": "1"
+  },
+  {
+   "fieldname": "send_private",
+   "fieldtype": "Check",
+   "label": "Also send invoices of private persons",
+   "default": "0",
+   "description": "KSeF does not ask for them. This means customers of the type Individual without a Tax ID."
+  },
+  {
+   "fieldname": "access_section",
+   "fieldtype": "Section Break",
+   "label": "Access"
+  },
+  {
+   "fieldname": "setup_html",
+   "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "nip",
+   "fieldtype": "Data",
+   "label": "NIP",
+   "length": 10,
+   "mandatory_depends_on": "eval:doc.environment != 'Test'",
+   "read_only_depends_on": "eval:doc.environment == 'Test'",
+   "description": "Of the company"
+  },
+  {
+   "fieldname": "sign_in_with",
+   "fieldtype": "Select",
+   "label": "Sign in with",
+   "options": "Token\nCertificate",
+   "default": "Token",
+   "depends_on": "eval:doc.environment != 'Test'"
+  },
+  {
+   "fieldname": "token",
+   "fieldtype": "Password",
+   "label": "KSeF token",
+   "length": 500,
+   "depends_on": "eval:doc.environment != 'Test' && doc.sign_in_with == 'Token'",
+   "description": "From the taxpayer application of KSeF, with the permissions to issue and to view invoices"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "problem",
+   "fieldtype": "Small Text",
+   "label": "Problem",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "problem"
+  },
+  {
+   "fieldname": "last_contact",
+   "fieldtype": "Datetime",
+   "label": "Last contact",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "valid_until",
+   "fieldtype": "Date",
+   "label": "Access ends on",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "valid_until",
+   "description": "You get a reminder 14, 7, 3 and 1 days before."
+  },
+  {
+   "fieldname": "invoice_section",
+   "fieldtype": "Section Break",
+   "label": "On every invoice"
+  },
+  {
+   "fieldname": "bank_account",
+   "fieldtype": "Link",
+   "label": "Bank Account",
+   "options": "Bank Account",
+   "description": "Where customers pay. Left out if the invoice has another currency."
+  },
+  {
+   "fieldname": "place",
+   "fieldtype": "Data",
+   "label": "Place of issue",
+   "length": 140
+  },
+  {
+   "fieldname": "cash_method",
+   "fieldtype": "Check",
+   "label": "Cash accounting for VAT (metoda kasowa)",
+   "default": "0"
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "krs",
+   "fieldtype": "Data",
+   "label": "KRS",
+   "length": 20
+  },
+  {
+   "fieldname": "regon",
+   "fieldtype": "Data",
+   "label": "REGON",
+   "length": 20
+  },
+  {
+   "fieldname": "bdo",
+   "fieldtype": "Data",
+   "label": "BDO",
+   "length": 20
+  },
+  {
+   "fieldname": "hidden_section",
+   "fieldtype": "Section Break",
+   "hidden": 1
+  },
+  {
+   "fieldname": "certificate",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "report_hide": 1
+  },
+  {
+   "fieldname": "private_key",
+   "fieldtype": "Password",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "hold_until",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [
+  {
+   "link_doctype": "KSeF Invoice",
+   "link_fieldname": "connection"
+  }
+ ],
+ "modified": "2026-12-24 02:20:00.000000",
+ "modified_by": "Administrator",
+ "module": "KSeF Relay",
+ "name": "KSeF Connection",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

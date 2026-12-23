@@ -1,0 +1,40 @@
+[project]
+name = "ksef_relay"
+description = "Send ERPNext sales invoices to KSeF, the Polish e-invoice system"
+authors = [{ name = "KSeF Relay" }]
+requires-python = ">=3.10"
+readme = "README.md"
+license = { file = "license.txt" }
+dynamic = ["version"]
+dependencies = ["lxml"]
+
+[build-system]
+requires = ["flit_core >=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=15.0.0,<17.0.0"
+erpnext = ">=15.0.0,<17.0.0"
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+exclude = ["**/doctype/*/boilerplate/*.py"]
+
+[tool.ruff.lint]
+select = ["F", "E", "W", "I", "UP", "B", "RUF", "S", "SIM"]
+ignore = [
+	"E501",   # the formatter takes care of line length
+	"W191",   # tabs, as in Frappe
+	"RUF012", # Frappe reads plain class attributes
+	"S101",
+	"RUF001", # typographic quotes and dashes in texts are meant
+]
+
+[tool.ruff.lint.per-file-ignores]
+"ksef_relay/tests/**" = ["S"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "tab"
+docstring-code-format = true

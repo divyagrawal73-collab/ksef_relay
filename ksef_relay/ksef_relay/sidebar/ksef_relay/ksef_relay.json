@@ -1,0 +1,59 @@
+{
+ "app": "ksef_relay",
+ "creation": "2026-12-24 15:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Sidebar",
+ "header_icon": "file-check",
+ "idx": 0,
+ "items": [
+  {
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
+   "icon": "house",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Home",
+   "link_to": "KSeF Relay",
+   "link_type": "Workspace",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
+   "icon": "file-text",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Invoices",
+   "link_to": "KSeF Invoice",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  },
+  {
+   "child": 0,
+   "collapsible": 1,
+   "hidden": 0,
+   "icon": "link",
+   "indent": 0,
+   "keep_closed": 0,
+   "label": "Connections",
+   "link_to": "KSeF Connection",
+   "link_type": "DocType",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-12-24 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "KSeF Relay",
+ "name": "KSeF Relay",
+ "owner": "Administrator",
+ "standard": 1,
+ "title": "KSeF Relay"
+}

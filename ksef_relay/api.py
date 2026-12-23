@@ -1,0 +1,165 @@
+"""What the buttons call."""
+
+import frappe
+from frappe import _
+from frappe.utils import today
+
+from ksef_relay import events, sandbox, sending
+from ksef_relay.client import KsefError, KsefUnavailable
+from ksef_relay.invoice import CannotBuild, WaitForOriginal, build
+from ksef_relay.signature import belong_together, read_certificate, read_key, write_key
+
+
+def get_own(connection: str):
+	doc = frappe.get_doc("KSeF Connection", connection)
+	doc.check_permission("write")
+	return doc
+
+
+@frappe.whitelist(methods=["POST"])
+def connect(connection: str) -> dict:
+	"""Signs in, to see that it works. For the test system it makes the account as well."""
+	doc = get_own(connection)
+	try:
+		if doc.environment == "Test" and not doc.get_password("token", raise_exception=False):
+			nip = sandbox.make_nip()
+			doc.update({"nip": nip, "token": sandbox.make_token(nip)})
+			doc.save()
+		sending.sign_in(doc)
+	except (KsefError, KsefUnavailable, ValueError, frappe.AuthenticationError) as e:
+		return {"ok": False, "message": str(e)}
+	doc.db_set({"problem": None, "hold_until": None, "last_contact": frappe.utils.now_datetime()})
+	sending.send_soon(doc.name)
+	return {"ok": True}
+
+
+@frappe.whitelist(methods=["POST"])
+def set_certificate(connection: str, certificate: str, key: str, password: str | None = None) -> None:
+	doc = get_own(connection)
+	try:
+		certificate_, key_ = read_certificate(certificate), read_key(key, password)
+	except (ValueError, TypeError):
+		frappe.throw(_("The certificate, the key or its password is wrong."))
+	if not belong_together(certificate_, key_):
+		frappe.throw(_("This key does not belong to this certificate."))
+	doc.update({"sign_in_with": "Certificate", "certificate": certificate, "private_key": write_key(key_)})
+	doc.save()
+
+
+def get_missing(doc) -> list[str]:
+	invoice, record = frappe.qb.DocType("Sales Invoice"), frappe.qb.DocType("KSeF Invoice")
+	return (
+		frappe.qb.from_(invoice)
+		.left_join(record)
+		.on((record.sales_invoice == invoice.name) & record.environment.isin([doc.environment, "Production"]))
+		.select(invoice.name)
+		.where(
+			(invoice.company == doc.company)
+			& (invoice.docstatus == 1)
+			& (invoice.posting_date >= doc.start_date)
+			& (invoice.posting_date <= today())
+			& record.name.isnull()
+		)
+		.orderby(invoice.posting_date, invoice.creation)
+	).run(pluck=True)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_overview(connection: str) -> dict:
+	doc = frappe.get_doc("KSeF Connection", connection)
+	doc.check_permission("read")
+	missing = [
+		n for n in get_missing(doc) if events.is_needed(frappe.get_cached_doc("Sales Invoice", n), doc)
+	]
+	counts = frappe.get_all(
+		"KSeF Invoice",
+		{"connection": doc.name, "environment": doc.environment},
+		["status", "count(name) as n"]
+		if frappe.__version__ < "16"
+		else ["status", {"COUNT": "name", "as": "n"}],
+		group_by="status",
+	)
+	return {"missing": len(missing), "counts": {x.status: x.n for x in counts}}
+
+
+@frappe.whitelist(methods=["POST"])
+def queue_missing(connection: str) -> int:
+	"""Invoices that were submitted before the connection was there, or while it was off."""
+	doc = get_own(connection)
+	if not doc.enabled:
+		frappe.throw(_("Switch the connection on first."))
+	count = 0
+	for name in get_missing(doc):
+		invoice = frappe.get_doc("Sales Invoice", name)
+		if events.is_needed(invoice, doc):
+			sending.queue(invoice, doc, send=False)
+			count += 1
+	sending.send_soon(doc.name)
+	return count
+
+
+def get_invoice(name: str, permission: str):
+	doc = frappe.get_doc("Sales Invoice", name)
+	doc.check_permission(permission)
+	connection = events.get_connection(doc)
+	if not connection:
+		frappe.throw(_("There is no KSeF connection for this company and date."))
+	return doc, connection
+
+
+@frappe.whitelist(methods=["GET"])
+def check(sales_invoice: str) -> list[str]:
+	"""What KSeF would have against this invoice."""
+	doc, connection = get_invoice(sales_invoice, "read")
+	try:
+		build(doc, connection)
+	except CannotBuild as e:
+		return e.problems
+	except WaitForOriginal:
+		pass
+	return []
+
+
+@frappe.whitelist(methods=["POST"])
+def send(sales_invoice: str) -> dict:
+	doc, connection = get_invoice(sales_invoice, "submit")
+	if doc.docstatus != 1:
+		frappe.throw(_("Only submitted invoices go to KSeF."))
+	record = sending.queue(doc, connection)
+	return {"status": record.status, "message": record.message}
+
+
+@frappe.whitelist(methods=["GET"])
+def get_record(sales_invoice: str) -> dict | None:
+	"""For the form of the Sales Invoice."""
+	doc = frappe.get_doc("Sales Invoice", sales_invoice)
+	doc.check_permission("read")
+	from ksef_relay.printing import ksef_qr
+
+	record = frappe.db.get_value(
+		"KSeF Invoice",
+		doc.name,
+		["status", "message", "ksef_number", "environment", "link", "name"],
+		as_dict=True,
+	)
+	connection = events.get_connection(doc)
+	result = {
+		"record": record,
+		"qr": ksef_qr(doc),
+		"environment": connection and connection.environment,
+		"problem": connection and frappe.db.get_value("KSeF Connection", connection.name, "problem"),
+	}
+	result["can_send"] = bool(
+		connection
+		and doc.docstatus == 1
+		and doc.has_permission("submit")
+		and (
+			not record
+			or record.status in ("Rejected", "Not ready")
+			or (
+				record.environment not in (connection.environment, "Production")
+				and record.status != "Sending"
+			)
+		)
+	)
+	return result

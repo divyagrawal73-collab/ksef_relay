@@ -1,0 +1,123 @@
+{
+ "charts": [],
+ "content": "[{\"id\": \"kr-head\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>KSeF Relay</b></span>\", \"col\": 12}}, {\"id\": \"kr-s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Invoices\", \"col\": 3}}, {\"id\": \"kr-s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Need attention\", \"col\": 3}}, {\"id\": \"kr-s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Waiting\", \"col\": 3}}, {\"id\": \"kr-s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Connections\", \"col\": 3}}, {\"id\": \"kr-gap\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"kr-c1\", \"type\": \"card\", \"data\": {\"card_name\": \"KSeF\", \"col\": 4}}]",
+ "creation": "2026-12-24 14:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "accounting",
+ "idx": 0,
+ "indicator_color": "red",
+ "is_hidden": 0,
+ "label": "KSeF Relay",
+ "links": [
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "KSeF",
+   "link_count": 4,
+   "onboard": 0,
+   "type": "Card Break"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "KSeF Invoice",
+   "link_count": 0,
+   "link_to": "KSeF Invoice",
+   "link_type": "DocType",
+   "onboard": 1,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "KSeF Connection",
+   "link_count": 0,
+   "link_to": "KSeF Connection",
+   "link_type": "DocType",
+   "onboard": 1,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Item Tax Template",
+   "link_count": 0,
+   "link_to": "Item Tax Template",
+   "link_type": "DocType",
+   "onboard": 1,
+   "type": "Link"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 0,
+   "label": "Sales Taxes and Charges Template",
+   "link_count": 0,
+   "link_to": "Sales Taxes and Charges Template",
+   "link_type": "DocType",
+   "onboard": 1,
+   "type": "Link"
+  }
+ ],
+ "modified": "2026-12-24 14:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "KSeF Relay",
+ "name": "KSeF Relay",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Accounts Manager"
+  },
+  {
+   "role": "Accounts User"
+  }
+ ],
+ "sequence_id": 61.0,
+ "shortcuts": [
+  {
+   "color": "Green",
+   "doc_view": "List",
+   "label": "Invoices",
+   "link_to": "KSeF Invoice",
+   "type": "DocType",
+   "stats_filter": "[]"
+  },
+  {
+   "color": "Red",
+   "doc_view": "List",
+   "label": "Need attention",
+   "link_to": "KSeF Invoice",
+   "type": "DocType",
+   "stats_filter": "[[\"KSeF Invoice\",\"status\",\"in\",[\"Rejected\",\"Not ready\"],false]]",
+   "format": "{}"
+  },
+  {
+   "color": "Orange",
+   "doc_view": "List",
+   "label": "Waiting",
+   "link_to": "KSeF Invoice",
+   "type": "DocType",
+   "stats_filter": "[[\"KSeF Invoice\",\"status\",\"in\",[\"Waiting\",\"Sending\"],false]]",
+   "format": "{}"
+  },
+  {
+   "color": "Green",
+   "doc_view": "List",
+   "label": "Connections",
+   "link_to": "KSeF Connection",
+   "type": "DocType",
+   "stats_filter": "[]"
+  }
+ ],
+ "title": "KSeF Relay"
+}

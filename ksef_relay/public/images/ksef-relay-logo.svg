@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="KSeF Relay">
+  <rect width="512" height="512" rx="112" fill="#7a1f2b"/>
+  <path d="M112 104h176l64 64v240H112z" fill="#fff"/>
+  <path d="M288 104v64h64z" fill="#e6b8be"/>
+  <path d="M152 216h120M152 264h120M152 312h72" stroke="#7a1f2b" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="344" cy="352" r="84" fill="#f0b429" stroke="#7a1f2b" stroke-width="16"/>
+  <path d="M306 354l28 28 50-56" fill="none" stroke="#7a1f2b" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
