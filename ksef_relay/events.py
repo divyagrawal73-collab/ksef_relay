@@ -80,5 +80,5 @@ def on_trash(doc, method=None):
 
 
 def before_rename(doc, method=None, old=None, new=None, merge=False):
-	if frappe.db.get_value("KSeF Invoice", old, "status") in ("Accepted", "Sending"):
-		frappe.throw(_("KSeF has this invoice under the number {0}.").format(old))
+	if frappe.db.exists("KSeF Invoice", old):
+		frappe.throw(_("Invoice {0} was prepared for KSeF under this number and has to keep it.").format(old))
