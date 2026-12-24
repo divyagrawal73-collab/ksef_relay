@@ -1,12 +1,13 @@
 """Invoices of suppliers: found in a stand-in for KSeF, booked in a real ERPNext."""
 
 from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
 import frappe
 from frappe.utils import add_days, flt, getdate, today
 
 from ksef_relay import api, purchases
-from ksef_relay.client import KsefUnavailable, parse_time
+from ksef_relay.client import KsefError, KsefUnavailable, parse_time
 from ksef_relay.invoice import find_errors
 from ksef_relay.sandbox import make_sample
 from ksef_relay.tests import company as c
@@ -85,6 +86,38 @@ class PurchaseTest(test_ksef.Base):
 		self.fetch()
 		self.assertFalse(self.get(number).xml)
 		self.fails("not here yet", api.make_purchase_invoice, number)
+
+	def test_one_bad_file_does_not_stop_the_others(self):
+		bad, good = self.arrive(1), self.arrive(2)
+		download = self.ksef.download
+
+		def refuse(number):
+			if number == bad:
+				raise KsefError("Not for you", 400)
+			return download(number)
+
+		self.ksef.download = refuse
+		self.fetch()
+		self.assertTrue(self.get(good).xml)
+		self.assertFalse(self.get(bad).xml)
+		self.assertIn("Not for you", self.con.purchase_problem)
+		self.ksef.download = download
+		self.fetch()
+		self.assertTrue(self.get(bad).xml)
+		self.assertFalse(self.con.purchase_problem)
+
+	def test_very_long_number(self):
+		"""KSeF allows 256 characters, a field in ERPNext 140."""
+		number = self.arrive(change={"<P_2>FS/": "<P_2>" + "X" * 230})
+		self.fetch()
+		self.assertEqual(len(self.make(number).bill_no), 140)
+
+	def test_surprise_is_shown(self):
+		self.arrive()
+		self.ksef.purchases[0][0]["issueDate"] = None
+		with patch.object(frappe.db, "rollback"):  # it would take the company of the tests with it
+			self.fetch()
+		self.assertIn("TypeError", self.con.purchase_problem)
 
 	def test_ksef_away(self):
 		def away(*args):

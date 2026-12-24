@@ -51,13 +51,17 @@ def fetch(connection: str) -> None:
 	try:
 		client = sending.sign_in(con)
 		list_new(con, client)
-		download_missing(con, client)
+		problem = download_missing(con, client)
 	except KsefUnavailable:
 		return  # the next round goes on from here
-	except (KsefError, ValueError, frappe.AuthenticationError) as e:
-		note(con, purchase_problem=str(e))
-		return
-	note(con, purchase_problem=None)
+	except (KsefError, frappe.AuthenticationError) as e:
+		problem = str(e)
+	except Exception as e:
+		# Our own mistake. Without this nobody would notice that nothing arrives any more.
+		frappe.db.rollback()
+		frappe.log_error(title="KSeF Relay: fetching the invoices of suppliers")
+		problem = f"{type(e).__name__}: {e}"
+	note(con, purchase_problem=problem)
 
 
 def note(con, **values) -> None:
@@ -125,7 +129,7 @@ def add(con, found: dict) -> None:
 			"environment": con.environment,
 			"seller": (found["seller"].get("name") or "")[:140],
 			"seller_nip": found["seller"].get("nip"),
-			"bill_no": found["invoiceNumber"],
+			"bill_no": found["invoiceNumber"][:140],
 			"bill_date": found["issueDate"][:10],
 			"kind": found["invoiceType"],
 			"currency": found["currency"] if frappe.db.exists("Currency", found["currency"]) else None,
@@ -136,22 +140,30 @@ def add(con, found: dict) -> None:
 	).insert(ignore_permissions=True)
 
 
-def download_missing(con, client) -> None:
+def download_missing(con, client) -> str | None:
+	"""Goes on after a file that cannot be had, and tries that one again after all others."""
+	problem = None
 	names = frappe.get_all(
 		"KSeF Purchase",
 		{"connection": con.name, "environment": con.environment, "xml": ("is", "not set")},
 		pluck="name",
-		order_by="bill_date desc",
+		order_by="modified asc",
 		limit=DOWNLOADS,
 	)
 	for name in names:
-		xml = client.download(name)
-		digest = frappe.db.get_value("KSeF Purchase", name, "digest")
-		if base64.b64encode(sha256(xml)).decode() != digest:
-			frappe.log_error(title=f"KSeF Relay: {name} differs from its digest")
-			continue
-		frappe.db.set_value("KSeF Purchase", name, "xml", xml.decode())
+		try:
+			xml = client.download(name)
+			if base64.b64encode(sha256(xml)).decode() != frappe.db.get_value("KSeF Purchase", name, "digest"):
+				raise KsefError("The file differs from its digest")
+			text = xml.decode()
+		except (KsefError, UnicodeDecodeError) as e:
+			if getattr(e, "code", 0) in (401, 403):
+				raise
+			problem = f"{name}: {e}"
+			text = None
+		frappe.db.set_value("KSeF Purchase", name, "xml", text)  # also changes "modified"
 		frappe.db.commit()  # nosemgrep
+	return problem
 
 
 # ---------------------------------------------------------------- reading
